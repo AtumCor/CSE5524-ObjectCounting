@@ -1,38 +1,79 @@
-import cv2
+from pathlib import Path
 
-from preprocessing import (
-    load_image,
-    to_grayscale,
-    apply_blur,
-    threshold_image
-)
+from object_detector import detect_objects
+from preprocessing import load_image, to_grayscale, apply_blur, threshold_image
+from visualization import save_result
 
-# Choose image to test
-IMAGE_PATH = "images/legos.jpg"
 
-# Load image
-img = load_image(IMAGE_PATH)
+DATA_FOLDER = Path("data")
+RESULTS_FOLDER = Path("results")
 
-# Preprocessing
-gray = to_grayscale(img)
+# Shared parameters. These may need tuning for a specific dataset.
+BLUR_KERNEL = 5
+THRESHOLD_METHOD = "otsu"
+MIN_AREA = 150
+MAX_AREA = None
+HOLE_AREA = 30
+REMOVE_BORDER = True
 
-# Apply Gaussian blur
-blur = apply_blur(gray, kernel_size=5)
+# Turn this on for piles of roughly round touching objects such as pills,
+# coins, or candy. It may over-segment long or irregular objects.
+USE_WATERSHED = True
+WATERSHED_MIN_DISTANCE = 20
 
-binary = threshold_image(
-    blur,
-    method="otsu",
-    thresh_val=127
-)
+def main():
+    image_paths = sorted(
+        path
+        for path in DATA_FOLDER.iterdir()
+        if path.suffix.lower() in {".jpg", ".jpeg", ".png", ".bmp"}
+    )
 
-# Save each preprocessing stage
-cv2.imwrite("results/gray.jpg", gray)
+    if not image_paths:
+        raise FileNotFoundError("No images found in the data folder.")
 
-cv2.imwrite("results/blur.jpg", blur)
+    if USE_WATERSHED:
+        print("Using watershed to separate touching objects.")
+    else:
+        print("Not using watershed. Touching objects may be counted as one.")
 
-cv2.imwrite("results/binary.jpg", binary)
+    RESULTS_FOLDER.mkdir(exist_ok=True)
 
-# Display final result
-cv2.imshow("Binary Image", binary)
-cv2.waitKey(0)
-cv2.destroyAllWindows()
+    for image_path in image_paths:
+        # Preprocessing workflow
+        img = load_image(str(image_path))
+        gray = to_grayscale(img)
+        blur = apply_blur(gray, kernel_size=BLUR_KERNEL)
+        binary = threshold_image(
+            blur,
+            method=THRESHOLD_METHOD,
+            thresh_val=127,
+            invert=True,
+        )
+
+        # Detection and counting workflow
+        cleaned_mask, regions = detect_objects(
+            binary,
+            min_area=MIN_AREA,
+            max_area=MAX_AREA,
+            hole_area=HOLE_AREA,
+            remove_border=REMOVE_BORDER,
+            use_watershed=USE_WATERSHED,
+            watershed_min_distance=WATERSHED_MIN_DISTANCE,
+        )
+
+        print(f"{image_path.name}: {len(regions)} objects")
+
+        save_result(
+            image_name=image_path.stem,
+            original_image=img,
+            gray_image=gray,
+            blurred_image=blur,
+            binary_image=binary,
+            cleaned_mask=cleaned_mask,
+            regions=regions,
+            output_folder=RESULTS_FOLDER,
+        )
+
+
+if __name__ == "__main__":
+    main()

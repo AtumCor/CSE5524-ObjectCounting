@@ -1,13 +1,8 @@
 ## Temporary testing
-Place these files in `data/`:
-```
-data/
-├── sample.jpg
-└── sample_threshold.png
-```
+Place image files in `data/`:
+    ".jpg", ".jpeg", ".png", ".bmp" are all allowed
+
 Run:
-
 ```bash
-python main.py
+    python src/main.py
 ```
-

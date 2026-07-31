@@ -1,4 +1,4 @@
-# Temporary image-loading functions for testing
+# Temporary image-loading functions for testing object detection and counting
 from pathlib import Path
 from skimage import io
 
